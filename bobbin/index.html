@@ -473,7 +473,8 @@ function textLayout(o){
           cont=cont.map(Cn=>Cn.map(([x,y])=>{const dx=x-cx,dy=y-cy;return [cx+dx*ca-dy*sa+(ov.dx||0),cy+dx*sa+dy*ca+(ov.dy||0)]}))}
         let tf,lrot=0;
         if(mode==='straight'){const ox=o.x-(o.align==='center'?row.w/2:o.align==='right'?row.w:0),oy=o.y+ri*lh;
-          if(envF&&row.w>0){const top=-o.size;tf=([x,y])=>{const u=x/row.w,[a,b]=envF(u),v=(y-top)/(0-top);return [ox+x,oy+top+a+(y-top)+(b-a)*v]}}else tf=([x,y])=>[ox+x,oy+y]}
+          if(envF&&row.w>0){const top=-o.size,bot=(rows.length-1)*lh,off=o.align==='center'?(maxW-row.w)/2:o.align==='right'?maxW-row.w:0; /* the envelope wraps the whole block of lines, so lines keep their spacing */
+            tf=([x,y])=>{const u=(x+off)/maxW,[a,b]=envF(u),gy=ri*lh+y,v=(gy-top)/Math.max(1e-6,bot-top);return [ox+x,o.y+gy+a+(b-a)*v]}}else tf=([x,y])=>[ox+x,oy+y]}
         else if(mode==='vertical'){const cx=(gl.bb[0]+gl.bb[2])/2,gi=row.g.indexOf(gl),oy=o.y+gi*vstep,ox=o.x+ri*(o.size*(o.lh||1.6));tf=([x,y])=>[ox+x-cx,oy+y]}
         else{const uc=gl.ox+gl.adv/2-row.w/2,phi=uc/r,up=mode==='arcup',A=up?[C[0]+r*Math.sin(phi),C[1]-r*Math.cos(phi)]:[C[0]+r*Math.sin(phi),C[1]+r*Math.cos(phi)],rot=up?phi:-phi,ca=Math.cos(rot),sa=Math.sin(rot),bx=gl.ox+gl.adv/2;lrot=rot;
           tf=([x,y])=>{const dx=x-bx,dy=y;return [A[0]+dx*ca-dy*sa,A[1]+dx*sa+dy*ca]}}
@@ -704,17 +705,25 @@ function fillRuns(o,angDeg,sp,len,style,inset,minW,pat){
   // blocks: runs of rows that neither split nor merge (a hole or notch ends the block), so every block can be reached
   const ov=(a,b)=>a.x0<=b.x1&&a.x1>=b.x0;
   rows.forEach((R,i)=>R.forEach(s=>{s.dn=i+1<rows.length?rows[i+1].filter(t=>ov(s,t)):[];s.up=i>0?rows[i-1].filter(t=>ov(s,t)):[]}));
-  const blocks=[];
+  const build=merge=>{rows.forEach(R=>R.forEach(s=>{s.u=0}));const blocks=[];
   for(let i=0;i<rows.length;i++)for(const s of rows[i]){
     if(s.u)continue;s.u=1;const blk=[s];let cur=s;
     for(;;){if(cur.dn.length!==1)break;const nx=cur.dn[0];if(nx.u||nx.up.length!==1)break;nx.u=1;blk.push(nx);cur=nx}
     blocks.push(blk);
   }
-  blocks.forEach((b,i)=>{b.id=i;b[0].blk=i;b[b.length-1].blk2=i});
-  blocks.forEach(b=>b.forEach(s=>s.bi=b.id));
+  if(merge){ /* a block only one or two rows deep (left where rows split or merge) joins the block it touches, so lone rows aren't sewn on their own later and leave a seam */
+    for(let pass=0;pass<3;pass++){let ch=false;
+      for(let bi=0;bi<blocks.length;bi++){const B=blocks[bi];if(!B||B.length>2)continue;
+        const tail=blocks.find(A=>A&&A!==B&&A[A.length-1].dn.includes(B[0])),head=blocks.find(A=>A&&A!==B&&A[0].up.includes(B[B.length-1]));
+        if(tail){tail.push(...B);blocks[bi]=null;ch=true}else if(head){head.unshift(...B);blocks[bi]=null;ch=true}}
+      for(let k=blocks.length-1;k>=0;k--)if(!blocks[k])blocks.splice(k,1);if(!ch)break}}
+  blocks.forEach((b,i)=>{b.id=i});blocks.forEach(b=>b.forEach(s=>s.bi=b.id));
   const adjB=blocks.map(()=>[]); // [neighbour, my end (0 top / 1 bottom), its end]
   blocks.forEach(b=>{const last=b[b.length-1];last.dn.forEach(t=>{const nb=blocks[t.bi];if(nb[0]===t){adjB[b.id].push([nb.id,1,0]);adjB[nb.id].push([b.id,0,1])}})});
-  const planned=orderBlocks(makeRuns(blocks),adjB);
+  return {blocks,adjB}};
+  let {blocks,adjB}=build(false);
+  let planned=orderBlocks(makeRuns(blocks),adjB);
+  if(FILL_MERGE&&blocks.some(b=>b.length<=2)){const m=build(true);const p2=orderBlocks(makeRuns(m.blocks),m.adjB);if(p2.trims<=planned.trims)planned=p2} /* keep the merged plan only when it costs no extra trims */
   if(planned.trims===0)return planned.runs;
   // no trim-free plan: fall back to the original long blocks, nearest first
   rows.forEach(R=>R.forEach(s=>{s.u=0}));const old=[];
@@ -831,7 +840,7 @@ function uniform(P,step,closed){
   return out;
 }
 let COL_RAISED=false;
-let GAP_BACK=true,GAP_Q=true,GAP_SLAB=true,GAP_M=0.1,GAP_CAP='butt',GAP_TW=0.4,WIDE_W=4,WIDE_F=0.92,SAT_SHORT=true,GAP_PATCH=true,GAP_RES=0.04,GAP_MIN=0.003,GAP_THIN=0.05,GAP_PASSES=4,END_OV=0.0,SEAM_TACK=false,SEAM_OV=1e-9,SAT_TEXT=false,SAT_MINW=0.7,SAT_PC0=0.05, /* font outlines are exact, so lettering gets the finer minimum width and the fan fill; picture strokes keep more body */
+let FILL_MERGE=true,GAP_BACK=true,GAP_Q=true,GAP_SLAB=true,GAP_M=0.1,GAP_CAP='butt',GAP_TW=0.4,WIDE_W=4,WIDE_F=0.92,SAT_SHORT=true,GAP_PATCH=true,GAP_RES=0.04,GAP_MIN=0.003,GAP_THIN=0.05,GAP_PASSES=4,END_OV=0.0,SEAM_TACK=false,SEAM_OV=1e-9,SAT_TEXT=false,SAT_MINW=0.7,SAT_PC0=0.05, /* font outlines are exact, so lettering gets the finer minimum width and the fan fill; picture strokes keep more body */
  SAT_FAN=true,FAN_T=2.0,FAN_F=1.4,FAN_A=0.6,FAN_S=0.45,FAN_W=3.5; // add edge points only where thread lines 0.4 mm wide would leave fabric showing
 function column(g,pts,closed,density,pc,underlay,mw,medw,free,cover,clips,D){medw=medw||mw;free=free||[true,true];
   let P=pts;const M=Math.max(1.5,mw*0.75+1);
@@ -844,12 +853,12 @@ function column(g,pts,closed,density,pc,underlay,mw,medw,free,cover,clips,D){med
     for(let k=-n;k<=n+1;k++){const t=k*st,ins=k<=n&&inside(c[0]+nx*t,c[1]+ny*t);
       if(ins&&a===null)a=t;if(!ins&&a!==null){const b=t-st,d=a<=0&&b>=0?0:Math.min(Math.abs(a),Math.abs(b));if(d<bd){bd=d;best=[a,b,d]}a=null}}
     return best};
-  const tan=(C,i)=>{const n=C.length,j0=closed?(i-3+n)%n:Math.max(0,i-3),j1=closed?(i+3)%n:Math.min(n-1,i+3);let tx=C[j1][0]-C[j0][0],ty=C[j1][1]-C[j0][1];const L=Math.hypot(tx,ty)||1;return [tx/L,ty/L]};
+  const tan=(C,i)=>{const n=C.length,j0=closed?(((i-3)%n)+n)%n:Math.max(0,i-3),j1=closed?(i+3)%n:Math.min(n-1,i+3);let tx=C[j1][0]-C[j0][0],ty=C[j1][1]-C[j0][1];const L=Math.hypot(tx,ty)||1;return [tx/L,ty/L]};
   const pass=Math.max(0.15,density*0.6)*(COL_RAISED?0.85:1)*(SAT_TEXT&&medw>WIDE_W?WIDE_F:1); /* wide satin spreads more between rows, so it sews a little closer */let C=uniform(P,pass,closed);if(C.length<2)return [];
   // stitch direction follows the stroke over a window about half its width, so it doesn't swing with small wiggles in the
   // centre line; near an end the centre line bends into corners and junctions, so the direction is held from further in
   const hw=Math.max(3,Math.min(40,Math.round(0.5*medw/pass)));
-  const tanW=(i)=>{const n=C.length,j0=closed?(i-hw+n)%n:Math.max(0,i-hw),j1=closed?(i+hw)%n:Math.min(n-1,i+hw);let tx=C[j1][0]-C[j0][0],ty=C[j1][1]-C[j0][1];const L=Math.hypot(tx,ty)||1;return [tx/L,ty/L]};
+  const tanW=(i)=>{const n=C.length,j0=closed?(((i-hw)%n)+n)%n:Math.max(0,i-hw),j1=closed?(i+hw)%n:Math.min(n-1,i+hw);let tx=C[j1][0]-C[j0][0],ty=C[j1][1]-C[j0][1];const L=Math.hypot(tx,ty)||1;return [tx/L,ty/L]};
   let F=C.map((c,i)=>{const [tx,ty]=tanW(i);return [-ty,tx]});
   if(!closed&&C.length>4){const hold=Math.min(Math.floor((C.length-1)/2),Math.round(0.6*medw/pass));
     if(hold>0){const f0=F[hold],f1=F[C.length-1-hold];for(let i=0;i<hold;i++)F[i]=f0.slice();for(let i=C.length-hold;i<C.length;i++)F[i]=f1.slice()}}
