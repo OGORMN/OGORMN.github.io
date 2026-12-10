@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.nealogorman.stayhub'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.nealogorman.stayhub'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // A fixed key so every build can be installed over the previous one.
+    // If stayhub.keystore isn't present (e.g. the public download), the standard debug key is used.
+    def houseKey = file('stayhub.keystore')
+    signingConfigs {
+        house {
+            storeFile file('stayhub.keystore')
+            storePassword 'stayhub-house'
+            keyAlias 'stayhub'
+            keyPassword 'stayhub-house'
+        }
+    }
+    buildTypes {
+        debug { if (houseKey.exists()) signingConfig signingConfigs.house }
+        release { signingConfig houseKey.exists() ? signingConfigs.house : signingConfigs.debug; minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
