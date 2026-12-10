@@ -137,9 +137,11 @@
     <article class="card">
       <h2>Stay Hub</h2>
       <p class="ver">Version 1.0 · Windows 10/11 with Python 3 and Home Assistant · 50 KB</p>
-      <p>A welcome screen and heating control for a short-let house. Guests see their name on the TV, and they can adjust the heaters and boost the hot water from the TV remote or their phone during their stay. It reads the Airbnb calendar, warms the house before check-in and turns everything down at check-out. The zip includes the Android TV app source.</p>
+      <p>A welcome screen and heating control for a short-let house. Guests see their name on the TV, and they can adjust the heaters and boost the hot water from the TV remote or their phone during their stay. It reads the Airbnb calendar, warms the house before check-in and turns everything down at check-out. The Android TV app for the Nvidia Shield is a separate download, and its source is in the zip.</p>
       <a class="btn" href="StayHub-1.0-win-x64.zip">Download for Windows</a>
-      <p class="meta">SHA-256<code class="hash">7dc83b3eef9fb14a318a708e99f358ea8306053ead1c5f8d56faf6d7e92bf876</code></p>
+      <a class="btn" href="StayHub-Shield-1.0.apk">Shield TV app (APK)</a>
+      <p class="meta">Windows zip SHA-256<code class="hash">7dc83b3eef9fb14a318a708e99f358ea8306053ead1c5f8d56faf6d7e92bf876</code></p>
+      <p class="meta">Shield app SHA-256 · 15 KB<code class="hash">d6d93fec97bef4dbb23c2ab74c4846cd37ee33e3ee0d292068a461e3cc410000</code></p>
     </article>
 
     <h3>SynergyClone — on the other PC</h3>
@@ -176,6 +178,7 @@
       <li>Double-click <code>guest-hub\run_in_window.bat</code> to try it in demo mode, then open <code>http://localhost:8099/admin</code>.</li>
       <li>Follow <code>README.md</code> to connect Home Assistant, the Airbnb calendar and phone access, and to install the Shield app.</li>
       <li>Run <code>install_autostart.ps1</code> as administrator so it starts with Windows.</li>
+      <li>On the Shield, install <strong>Downloader</strong> from the Play Store, allow it under Unknown sources, and enter <code>nealogorman.com/downloads/StayHub-Shield-1.0.apk</code>. When the app opens, enter the address shown at the bottom of the admin page.</li>
     </ol>
     <p class="meta" style="margin-top:1.2rem">Your settings go in <code>config.json</code> on that PC, which is not in the download. Copy it from <code>config.example.json</code>.</p>
   </main>
