@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Downloads — Neal O'Gorman</title>
-  <meta name="description" content="Downloads from Neal O'Gorman: SynergyClone and OCRCrop for Windows, and Bobbin Studio for any computer.">
+  <meta name="description" content="Downloads from Neal O'Gorman: SynergyClone, OCRCrop and Stay Hub for Windows, and Bobbin Studio for any computer.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2304060c'/%3E%3Cpath d='M2 22 Q8 12 14 18 T26 16 Q29 15 30 12 L30 24 Q16 30 2 26 Z' fill='%232dd4bf'/%3E%3Cpath d='M4 10 L28 4' stroke='%23f472b6' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
   <style>
     * { box-sizing: border-box; }
@@ -134,6 +134,14 @@
       <p class="meta">SHA-256<code class="hash">1202901147b535ade8856c60d624b0bf1588874afcd79d586f61828b05929ec4</code></p>
     </article>
 
+    <article class="card">
+      <h2>Stay Hub</h2>
+      <p class="ver">Version 1.0 · Windows 10/11 with Python 3 and Home Assistant · 50 KB</p>
+      <p>A welcome screen and heating control for a short-let house. Guests see their name on the TV, and they can adjust the heaters and boost the hot water from the TV remote or their phone during their stay. It reads the Airbnb calendar, warms the house before check-in and turns everything down at check-out. The zip includes the Android TV app source.</p>
+      <a class="btn" href="StayHub-1.0-win-x64.zip">Download for Windows</a>
+      <p class="meta">SHA-256<code class="hash">7dc83b3eef9fb14a318a708e99f358ea8306053ead1c5f8d56faf6d7e92bf876</code></p>
+    </article>
+
     <h3>SynergyClone — on the other PC</h3>
     <ol>
       <li>Quit any copy that is already running, then download the zip on both computers and extract it. Both machines need 0.12.1.</li>
@@ -162,6 +170,14 @@
       <li>Press <strong>Save</strong> to keep a project file you can open again later.</li>
     </ol>
     <p class="meta" style="margin-top:1.2rem">Work in progress is also remembered by the browser on that PC. Designs are not uploaded anywhere.</p>
+    <h3>Stay Hub — on the house PC</h3>
+    <ol>
+      <li>Install Python 3 from python.org, then download the zip and extract it somewhere permanent, such as <code>C:\StayHub</code>.</li>
+      <li>Double-click <code>guest-hub\run_in_window.bat</code> to try it in demo mode, then open <code>http://localhost:8099/admin</code>.</li>
+      <li>Follow <code>README.md</code> to connect Home Assistant, the Airbnb calendar and phone access, and to install the Shield app.</li>
+      <li>Run <code>install_autostart.ps1</code> as administrator so it starts with Windows.</li>
+    </ol>
+    <p class="meta" style="margin-top:1.2rem">Your settings go in <code>config.json</code> on that PC, which is not in the download. Copy it from <code>config.example.json</code>.</p>
   </main>
 </body>
 </html>
