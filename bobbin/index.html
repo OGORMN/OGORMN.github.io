@@ -51,6 +51,7 @@ main{grid-area:main;position:relative;overflow:hidden;background:repeating-linea
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .hint{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--line);padding:6px 10px;border-radius:8px;color:var(--mute);font-size:13px;pointer-events:none;max-width:calc(100% - 24px)}
 .zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:4px}
+body.rulers .hint{left:40px;top:28px}
 .askBtn{position:absolute;right:136px;bottom:12px;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
 .libItem{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.libItem img{width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px}.libItem div{flex:1;min-width:0}
 #askA{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px;min-height:60px;max-height:40vh;overflow:auto}
@@ -162,6 +163,7 @@ dialog .act button.pri{background:var(--acc);border-color:var(--acc);color:#fff;
   <button class="tool" data-t="text" title="Lettering — click to place (T)"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
   <button class="tool" data-t="mono" title="Monogram — initials with a border (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 15V9l2 4 2-4v6M14.5 9v6h2.5"/></svg><small>mono</small></button>
   <button class="tool" data-t="knock" title="Knockdown — flattens towel/fleece pile under the selected piece or whole design (K)"><svg viewBox="0 0 24 24"><path d="M3 9l18 0M3 13h18M3 17h18" stroke-dasharray="2 2"/><path d="M8 5l4 4 4-4"/></svg><small>knock</small></button>
+  <button class="tool" data-t="measure" title="Measure — drag between two points to see the distance and angle; hold Shift for straight lines"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5" transform="rotate(-30 12 12)"/><path d="M7.3 12.9l-1-1.7M10.2 11.2l-1.5-2.6M13.1 9.5l-1-1.7M16 7.8l-1.5-2.6" transform="translate(1 3)"/></svg><small>ruler</small></button>
   <button class="tool" data-t="image" title="Auto-digitize a picture"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><circle cx="16" cy="9" r="1.5"/></svg><small>auto</small></button>
 </nav>
 
@@ -1820,12 +1822,13 @@ function render(){
   const h=HOOPS[S.hoop],s=view.s;ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   // hoop: wooden-ish ring + fabric
   const hw=h[1]/2,hh=h[2]/2,rr=Math.min(hw,hh)*0.35;
-  ctx.fillStyle='#0000002a';rrect(-hw-6+1.5,-hh-6+2.5,h[1]+12,h[2]+12,rr+6);ctx.fill();
-  ctx.fillStyle='#c9cfd8';rrect(-hw-6,-hh-6,h[1]+12,h[2]+12,rr+6);ctx.fill();
+  if(showGrid){const [x0,y0]=toW(0,0),[x1,y1]=toW(CW,CH);ctx.fillStyle='#fbfcfd';ctx.fillRect(x0,y0,x1-x0,y1-y0);drawGrid(s,false)}
+  const ring=showGrid?3.5:6;ctx.fillStyle='#0000002a';rrect(-hw-ring+1.5,-hh-ring+2.5,h[1]+2*ring,h[2]+2*ring,rr+ring);ctx.fill();
+  ctx.fillStyle='#c9cfd8';rrect(-hw-ring,-hh-ring,h[1]+2*ring,h[2]+2*ring,rr+ring);ctx.fill();
   ctx.fillStyle=S.fabric||'#f4f1ea';rrect(-hw,-hh,h[1],h[2],rr);ctx.fill();
   ctx.save();rrect(-hw,-hh,h[1],h[2],rr);ctx.clip();
-  ctx.strokeStyle='#00000010';ctx.lineWidth=1/s;for(let x=-hw;x<hw;x+=1.2){ctx.beginPath();ctx.moveTo(x,-hh);ctx.lineTo(x,hh);ctx.stroke()}
-  ctx.strokeStyle='#0000000d';ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(-hw,0);ctx.lineTo(hw,0);ctx.moveTo(0,-hh);ctx.lineTo(0,hh);ctx.stroke();ctx.setLineDash([]);drawGrid(s,hw,hh);ctx.restore();
+  ctx.strokeStyle=showGrid?'#00000007':'#00000010';ctx.lineWidth=1/s;for(let x=-hw;x<hw;x+=1.2){ctx.beginPath();ctx.moveTo(x,-hh);ctx.lineTo(x,hh);ctx.stroke()}
+  ctx.strokeStyle='#0000000d';ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(-hw,0);ctx.lineTo(hw,0);ctx.moveTo(0,-hh);ctx.lineTo(0,hh);ctx.stroke();ctx.setLineDash([]);drawGrid(s,true);ctx.restore();
   if(S.art&&S.art.show!==false){const im=artImg();if(im&&im.complete){ctx.save();ctx.globalAlpha=S.art.op??0.45;ctx.drawImage(im,S.art.x,S.art.y,S.art.w,S.art.h);ctx.restore()}}
   // design
   let shown=0,limit=playN==null?Infinity:playN;
@@ -1866,6 +1869,7 @@ function render(){
     else if(tool==='column'){const P=draft.pts;for(let i=0;i+1<P.length;i+=2){ctx.moveTo(...P[i]);ctx.lineTo(...P[i+1])}[0,1].forEach(k=>{let f=true;for(let i=k;i<P.length;i+=2){f?ctx.moveTo(...P[i]):ctx.lineTo(...P[i]);f=false}});if(draft.hover&&P.length){ctx.moveTo(...P[P.length-1]);ctx.lineTo(...draft.hover)}}
     else{draft.pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(draft.hover)ctx.lineTo(...draft.hover)}
     ctx.fill();ctx.stroke();ctx.fillStyle='#e2483d';(draft.pts||[]).forEach(p=>{ctx.fillRect(p[0]-2/s,p[1]-2/s,4/s,4/s)})}
+  drawMeasure();drawRulers();
   return shown;
 }
 function threadPath(P,color,s){
@@ -1879,7 +1883,7 @@ function rrect(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r)
 function loop(){if(dirty){dirty=false;render()}requestAnimationFrame(loop)}
 
 /* ---------- UI: sequence + props ---------- */
-const TOOLHINT={cont:'Continue line: click to add points to the end of the selected line · Shift-click adds to the start · Enter or Esc finishes',knife:'Knife: drag a line right across the selected shape to cut it into two pieces',cfill:'Click-to-Fill: click a colour area of the artwork to turn it into a fill piece · Shift-click to fill it without its holes',cline:'Click-to-Outline: click a colour area of the artwork to stitch a bean-stitch outline round it',art:'',column:'Satin column: click a point on one edge, then the matching point on the other edge — each pair sets the stitch angle there · Shift-click for curve points · double-click to finish',shape:'Reshape: drag a node · click the outline to add a node · double-click a node to switch corner/curve · Delete removes the selected node · drag the round handle to set the stitch angle',hole:'Click points inside the selected shape to cut a hole · Shift-click for a curve point · double-click to finish',select:'Click a piece to select it · drag to move · drag the corner square to resize · drag a box to select several · hold Space and drag to pan · scroll to zoom',rect:'Drag to draw a filled rectangle',ellipse:'Drag to draw a filled circle or oval',poly:'Click to place corners · double-click or Enter to finish · Esc cancels',free:'Drag to draw a freehand filled shape',line:'Click points along the line · double-click or Enter to finish',text:'Click on the fabric where the lettering should go',image:'Pick a picture to turn into stitches'};
+const TOOLHINT={measure:'Ruler: drag between two points to measure · hold Shift to keep it straight · Esc clears',cont:'Continue line: click to add points to the end of the selected line · Shift-click adds to the start · Enter or Esc finishes',knife:'Knife: drag a line right across the selected shape to cut it into two pieces',cfill:'Click-to-Fill: click a colour area of the artwork to turn it into a fill piece · Shift-click to fill it without its holes',cline:'Click-to-Outline: click a colour area of the artwork to stitch a bean-stitch outline round it',art:'',column:'Satin column: click a point on one edge, then the matching point on the other edge — each pair sets the stitch angle there · Shift-click for curve points · double-click to finish',shape:'Reshape: drag a node · click the outline to add a node · double-click a node to switch corner/curve · Delete removes the selected node · drag the round handle to set the stitch angle',hole:'Click points inside the selected shape to cut a hole · Shift-click for a curve point · double-click to finish',select:'Click a piece to select it · drag to move · drag the corner square to resize · drag a box to select several · hold Space and drag to pan · scroll to zoom',rect:'Drag to draw a filled rectangle',ellipse:'Drag to draw a filled circle or oval',poly:'Click to place corners · double-click or Enter to finish · Esc cancels',free:'Drag to draw a freehand filled shape',line:'Click points along the line · double-click or Enter to finish',text:'Click on the fabric where the lettering should go',image:'Pick a picture to turn into stitches'};
 function setTool(t){
   if(t==='image'){$('#fImg').click();return}
   if(t==='knock'){const o=byId(sel);addKnock(o&&o.type!=='knock'?[o.id]:[]);return}
@@ -1977,7 +1981,9 @@ function props(){
     ${field('Click-to-Fill makes',`<select id="cfSt">${[['auto','Auto (satin or tatami)'],['tatami','Tatami fill'],['satin','Satin'],['contour','Turning fill (follows the shape)']].map(([v,n])=>`<option value="${v}"${(S.cfillSt||'auto')===v?' selected':''}>${n}</option>`).join('')}</select>`)}
     <div class="row"><label><input type="checkbox" id="cfNh" ${S.cfillNoHoles?'checked':''}> Click-to-Fill without holes</label></div>
     <div class="btns">${S.art.orig?'<button id="artReset">Undo adjustments</button>':''}<button id="artSave">Save artwork</button><button id="artDel">Remove artwork</button></div>`:''}
-    ${showGrid?`<h2 style="margin-inline:0">Grid</h2>${field('Square size (mm)',`<input type="number" id="dGrid" min="1" max="50" step="1" value="${S.gridMM||10}">`)}${field('',`<label><input type="checkbox" id="dSnap" ${S.snap?'checked':''}> Snap new points to the grid</label>`)}`:''}
+    <h2 style="margin-inline:0">Grid &amp; rulers</h2>${field('Measure in',`<select id="dUnits"><option value="mm"${S.units!=='in'?' selected':''}>Millimetres</option><option value="in"${S.units==='in'?' selected':''}>Inches</option></select>`)}
+    ${field('Grid squares',`<select id="dGrid">${(S.units==='in'?[[3.175,'⅛ inch'],[6.35,'¼ inch'],[12.7,'½ inch'],[25.4,'1 inch']]:[[1,'1 mm'],[2,'2 mm'],[5,'5 mm'],[10,'10 mm'],[20,'20 mm']]).map(([v,n])=>`<option value="${v}"${Math.abs(gridStep()-v)<0.01?' selected':''}>${n}</option>`).join('')}</select>`)}
+    <div class="row"><label><input type="checkbox" id="dShowG" ${showGrid?'checked':''}> Show grid</label></div><div class="row"><label><input type="checkbox" id="dRul" ${showRulers?'checked':''}> Show rulers</label></div><div class="row"><label><input type="checkbox" id="dSnap" ${S.snap?'checked':''}> Snap new points to the grid</label></div>
     ${field('Fabric colour',`<input type="color" id="dFab" value="${S.fabric||'#f4f1ea'}">`)}
     ${field('Fabric type (Auto Fabric)',`<select id="dFabT"><option value="">None — use settings as set</option>${Object.entries(FABRICS).map(([k,f])=>`<option value="${k}"${S.fabricType===k?' selected':''}>${f.n}</option>`).join('')}</select>`)}${S.fabricType&&FABRICS[S.fabricType]?`<p class="help" style="margin:-4px 0 10px">${esc(FABRICS[S.fabricType].b)}. Spacing, pull compensation and underlay are adjusted for this fabric.</p>`:''}
     <h2 style="margin-inline:0">Design colours</h2><div class="btns"><button data-q="cyc" title="Each colour moves to the next piece's colour, round the design">Cycle used colours</button></div>
@@ -2223,6 +2229,9 @@ $('#props').addEventListener('input',e=>{
   const t=e.target,o=byId(sel);
   if(t.id==='dTrim'){const v=parseFloat(t.value);if(isFinite(v)&&v>=1){S.trimAt=v;seqMemo.k=null;changed()}return}
   if(t.id==='dGrid'){const v=parseFloat(t.value);if(v>=1){S.gridMM=v;dirty=true}return}
+  if(t.id==='dUnits'){S.units=t.value==='in'?'in':undefined;S.gridMM=S.units==='in'?25.4:10;dirty=true;props();return}
+  if(t.id==='dShowG'){showGrid=!!t.checked;$('#vG').classList.toggle('on',showGrid);try{localStorage.setItem('bobbin.grid',showGrid?'on':'off')}catch(_){}dirty=true;return}
+  if(t.id==='dRul'){showRulers=!!t.checked;try{localStorage.setItem('bobbin.rulers',showRulers?'on':'off')}catch(_){}document.body.classList.toggle('rulers',showRulers);dirty=true;return}
   if(t.id==='dSnap'){S.snap=!!t.checked;return}
   if(t.id==='dFab'){S.fabric=t.value;dirty=true;return}
   if(t.id==='dFabT'){snap();S.fabricType=t.value||undefined;if(!S.fabricType)delete S.fabricType;seqMemo.k=null;changed();props();return}
@@ -2420,10 +2429,37 @@ function importEmb(buf,name,ext){const bl=readEmb(buf,ext);if(!bl.length)throw n
 /* a stitch file's blocks as a machine sequence, for converting without opening */
 function blocksSeq(bl){const seq=[],colors=[];bl.forEach((B,k)=>{if(k)seq.push({c:'t'},{c:'c'});colors.push(B.color||'#000000');B.runs.forEach((r,j)=>{if(j)seq.push({c:'t'});seq.push({c:'j',x:r[0][0],y:r[0][1]});r.forEach(p=>seq.push({c:'s',x:p[0],y:p[1]})) /* the first needle point is a stitch too */})});return {seq,colors}}
 /* ---------- grid & snap, rounded corners, custom hoops, vector import (SVG, DXF) ---------- */
-let showGrid=false;
-const snapPt=p=>{if(!showGrid||!S.snap)return p;const g=(S.gridMM||10)/2;return [Math.round(p[0]/g)*g,Math.round(p[1]/g)*g]};
-function drawGrid(s,hw,hh){if(!showGrid)return;const G=S.gridMM||10;ctx.save();ctx.lineWidth=1/s;
-  for(const [st,col] of [[G/2,'#3c6db018'],[G,'#3c6db03d']]){ctx.strokeStyle=col;ctx.beginPath();for(let x=0;x<=hw;x+=st){ctx.moveTo(x,-hh);ctx.lineTo(x,hh);if(x){ctx.moveTo(-x,-hh);ctx.lineTo(-x,hh)}}for(let y=0;y<=hh;y+=st){ctx.moveTo(-hw,y);ctx.lineTo(hw,y);if(y){ctx.moveTo(-hw,-y);ctx.lineTo(hw,-y)}}ctx.stroke()}ctx.restore()}
+let showGrid=(()=>{try{return localStorage.getItem('bobbin.grid')!=='off'}catch(_){return true}})(),showRulers=(()=>{try{return localStorage.getItem('bobbin.rulers')!=='off'}catch(_){return true}})(),curW=null,measure=null;
+const snapPt=p=>{if(!showGrid||!S.snap)return p;const g=gridStep()/2;return [Math.round(p[0]/g)*g,Math.round(p[1]/g)*g]};
+/* grid (Hatch style): squares across the whole workspace, measured from the hoop centre, with every fifth line darker; inches or millimetres */
+const gridStep=()=>S.gridMM||(S.units==='in'?25.4:10);
+function drawGrid(s,inside){if(!showGrid)return;const G=gridStep(),[x0,y0]=toW(0,0),[x1,y1]=toW(CW,CH);let st=G;while(st*s<6)st*=2;
+  ctx.save();ctx.lineWidth=1/s;const lines=(k0,k1,f)=>{for(let k=Math.floor(k0/st);k<=Math.ceil(k1/st);k++)f(k*st,k)};
+  const major=S.units==='in'?1:5;
+  for(const pass of [0,1]){ctx.strokeStyle=pass?'#3c6db078':'#3c6db042';ctx.beginPath();
+    lines(x0,x1,(x,k)=>{if(!!(Math.round(k*st/G)%major===0)!==!!pass)return;ctx.moveTo(x,y0);ctx.lineTo(x,y1)});
+    lines(y0,y1,(y,k)=>{if(!!(Math.round(k*st/G)%major===0)!==!!pass)return;ctx.moveTo(x0,y);ctx.lineTo(x1,y)});ctx.stroke()}
+  ctx.restore()}
+/* rulers along the top and left, zero at the hoop centre, with the pointer's position marked */
+function drawRulers(){if(!showRulers)return;const T=20,L=30,inch=S.units==='in',u=inch?25.4:1,s=view.s;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='#f3f5f8ee';ctx.fillRect(0,0,CW,T);ctx.fillRect(0,0,L,CH);ctx.strokeStyle='#c3cbd6';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,T+0.5);ctx.lineTo(CW,T+0.5);ctx.moveTo(L+0.5,0);ctx.lineTo(L+0.5,CH);ctx.stroke();
+  const steps=inch?[1/16,1/8,1/4,1/2,1,2,5]:[1,2,5,10,20,50,100];let lab=steps.find(v=>v*u*s>=(inch?60:46))||steps[steps.length-1];const minor=steps.filter(v=>v<lab&&v*u*s>=6).pop()||lab;
+  ctx.fillStyle='#5b6776';ctx.font='10px Figtree,system-ui,sans-serif';ctx.strokeStyle='#8a96a6';
+  const fmt=v=>{const r=Math.round(v*1000)/1000;return inch?(Number.isInteger(r)?r+'″':r.toFixed(r*4%1?2:1).replace(/0$/,'')):String(Math.round(r))};
+  const axis=(horiz)=>{const len=horiz?CW:CH,start=horiz?L:T,o=horiz?view.ox:view.oy,a=(start-o)/s/u,b=(len-o)/s/u;ctx.beginPath();
+    for(let k=Math.floor(a/minor);k<=Math.ceil(b/minor);k++){const v=k*minor,p=o+v*u*s;if(p<start)continue;const big=Math.abs(v/lab-Math.round(v/lab))<1e-6,hh=big?9:(Math.abs(v/(lab/2)-Math.round(v/(lab/2)))<1e-6?6:3.5);
+      if(horiz){ctx.moveTo(p+0.5,T);ctx.lineTo(p+0.5,T-hh)}else{ctx.moveTo(L,p+0.5);ctx.lineTo(L-hh,p+0.5)}
+      if(big){const t=fmt(v);if(horiz)ctx.fillText(t,p+3,10);else{ctx.save();ctx.translate(11,p-3);ctx.rotate(-Math.PI/2);ctx.fillText(t,0,0);ctx.restore()}}}ctx.stroke()};
+  axis(true);axis(false);
+  const h=HOOPS[S.hoop];ctx.fillStyle='#3c6db033';const hx=[view.ox-h[1]/2*s,view.ox+h[1]/2*s],hy=[view.oy-h[2]/2*s,view.oy+h[2]/2*s];ctx.fillRect(Math.max(L,hx[0]),T-3,Math.max(0,hx[1]-Math.max(L,hx[0])),3);ctx.fillRect(L-3,Math.max(T,hy[0]),3,Math.max(0,hy[1]-Math.max(T,hy[0])));
+  if(curW){const px=view.ox+curW[0]*s,py=view.oy+curW[1]*s;ctx.strokeStyle='#e2483d';ctx.lineWidth=1.5;ctx.beginPath();if(px>L){ctx.moveTo(px,0);ctx.lineTo(px,T)}if(py>T){ctx.moveTo(0,py);ctx.lineTo(L,py)}ctx.stroke()}
+  ctx.fillStyle='#e7ebf0';ctx.fillRect(0,0,L,T);ctx.fillStyle='#5b6776';ctx.font='600 10px Figtree,system-ui,sans-serif';ctx.fillText(inch?'in':'mm',inch?9:6,14);ctx.restore()}
+/* measure tool (Hatch: Measure): drag between two points; shows the length in mm and inches and the angle */
+function drawMeasure(){if(!measure)return;const [a,b]=measure,s=view.s,d=dist(a,b),ang=(Math.atan2(-(b[1]-a[1]),b[0]-a[0])*180/Math.PI+360)%360;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+  const A=[view.ox+a[0]*s,view.oy+a[1]*s],B=[view.ox+b[0]*s,view.oy+b[1]*s];ctx.strokeStyle='#e2483d';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.stroke();ctx.setLineDash([]);
+  const n=[-(B[1]-A[1]),B[0]-A[0]],nl=Math.hypot(...n)||1;[A,B].forEach(P=>{ctx.beginPath();ctx.moveTo(P[0]+n[0]/nl*7,P[1]+n[1]/nl*7);ctx.lineTo(P[0]-n[0]/nl*7,P[1]-n[1]/nl*7);ctx.stroke()});
+  const t=`${d.toFixed(1)} mm · ${(d/25.4).toFixed(2)} in · ${Math.round(ang>180?ang-180:ang)}°`;ctx.font='600 13px Figtree,system-ui,sans-serif';const w=ctx.measureText(t).width+16,mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2-18;
+  ctx.fillStyle='#1f2a37e6';ctx.beginPath();ctx.roundRect(mx-w/2,my-13,w,24,12);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(t,mx-w/2+8,my+4);ctx.restore()}
 /* rounded corners on any four-cornered shape, kept from the original corners so the radius can change */
 function roundRect(o,r){const C=o.corners||o.pts.slice(0,4).map(p=>p.slice());o.corners=C;if(!(r>0)){o.pts=C.map(p=>p.slice());o.radius=0;delete o.nodes;return}
   const out=[];for(let i=0;i<4;i++){const P=C[i],A=C[(i+3)%4],B=C[(i+1)%4],la=dist(P,A),lb=dist(P,B),rr=Math.min(r,la/2,lb/2),a=[P[0]+(A[0]-P[0])*rr/la,P[1]+(A[1]-P[1])*rr/la],b=[P[0]+(B[0]-P[0])*rr/lb,P[1]+(B[1]-P[1])*rr/lb];
@@ -2564,8 +2600,12 @@ cv.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!touches.has(e
   view.s=ns;view.ox=px-(px-pinch.ox)*ns/pinch.s+(m[0]-pinch.m[0]);view.oy=py-(py-pinch.oy)*ns/pinch.s+(m[1]-pinch.m[1]);dirty=true},true);
 const endTouch=e=>{if(e.pointerType!=='touch')return;touches.delete(e.pointerId);if(pinch){if(touches.size===0)pinch=null;e.stopImmediatePropagation()}};
 cv.addEventListener('pointerup',endTouch,true);cv.addEventListener('pointercancel',endTouch,true);
+cv.addEventListener('pointermove',e=>{curW=evW(e);if(showRulers)dirty=true;if(measure&&measure.drag){measure[1]=e.shiftKey?(()=>{const a=measure[0],d=[curW[0]-a[0],curW[1]-a[1]],ang=Math.round(Math.atan2(d[1],d[0])/(Math.PI/4))*Math.PI/4,l=Math.hypot(...d);return [a[0]+Math.cos(ang)*l,a[1]+Math.sin(ang)*l]})():curW;dirty=true}});
+cv.addEventListener('pointerleave',()=>{curW=null;dirty=true});
+cv.addEventListener('pointerup',()=>{if(measure&&measure.drag){measure.drag=false;const d=dist(measure[0],measure[1]);if(d<0.3)measure=null;dirty=true}});
 cv.addEventListener('pointerdown',e=>{
   if(pinch)return;
+  if(tool==='measure'&&e.button===0){cv.setPointerCapture(e.pointerId);const p=evW(e);measure=[p,p.slice()];measure.drag=true;dirty=true;return}
   cv.setPointerCapture(e.pointerId);const p=evW(e);
   if(splitPick&&e.button===0){splitPick.push(p);dirty=true;if(splitPick.length===2){snap();(S.splitLines=S.splitLines||[]).push(splitPick);splitPick=null;changed();$('#dHoops').showModal();hoopStatus()}return}
   if(e.button===1||e.button===2){drag={pan:true,sx:e.clientX,sy:e.clientY,ox:view.ox,oy:view.oy};return}
@@ -2646,7 +2686,7 @@ document.addEventListener('keydown',e=>{
   if(tool==='cont'&&(e.key==='Enter'||e.key==='Escape')){setTool('select');return}
   if(e.key==='Enter')finishDraft();
   if(e.key==='Escape'&&!$('#ws').hidden){closeSheet();return}
-  if(e.key==='Escape'){if(!draft&&selIds().length){setSel([]);refreshUI()}draft=null;dirty=true}
+  if(e.key==='Escape'){if(measure){measure=null;dirty=true;return}if(!draft&&selIds().length){setSel([]);refreshUI()}draft=null;dirty=true}
   if((e.key==='Delete'||e.key==='Backspace')&&selIds().length){e.preventDefault();delMany()}
   const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   if(arrows[e.key]&&selIds().length){e.preventDefault();const st=e.shiftKey?5:0.5;snap();moveSet(selObjs(),arrows[e.key][0]*st,arrows[e.key][1]*st);changed()}
@@ -2661,7 +2701,8 @@ document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>setTool(b.dataset.t)
 $('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;
 $('#vSt').onclick=e=>{showSt=!showSt;e.target.classList.toggle('on',showSt);e.target.textContent=showSt?'Stitches':'Artwork';dirty=true};
 $('#vJ').onclick=e=>{showJ=!showJ;e.target.classList.toggle('on',showJ);dirty=true};
-$('#vG').onclick=e=>{showGrid=!showGrid;if(showGrid&&S.snap===undefined)S.snap=true;e.target.classList.toggle('on',showGrid);dirty=true;props();toast(showGrid?`Grid on — ${S.gridMM||10} mm squares; new points snap to half a square`:'Grid off')};
+$('#vG').onclick=e=>{showGrid=!showGrid;try{localStorage.setItem('bobbin.grid',showGrid?'on':'off')}catch(_){}e.target.classList.toggle('on',showGrid);dirty=true;props();toast(showGrid?'Grid on':'Grid off')};
+$('#vG').classList.toggle('on',showGrid);document.body.classList.toggle('rulers',showRulers);
 $('#densSel').innerHTML=DENS.map(([v,n])=>`<option value="${v}">${n} density · ${v} mm</option>`).join('');
 $('#densSel').onchange=e=>{snap();S.dens=+e.target.value;changed()};
 hoopOptions();
