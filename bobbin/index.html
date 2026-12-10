@@ -233,6 +233,16 @@ dialog .act button.pri{background:var(--acc);border-color:var(--acc);color:#fff;
   <ol class="help" id="sdHow" style="padding-left:18px;margin:8px 0 0"></ol>
   <div class="act"><button id="sdClose">Close</button></div>
 </dialog>
+<dialog id="dFrame" style="width:min(640px,96vw)"><h3>Label frames</h3>
+  <div id="frGal" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px"></div>
+  <div class="row"><label>Width × height (mm)</label><div class="pair"><input type="number" id="frW" min="20" max="400" step="1"><input type="number" id="frH" min="15" max="400" step="1"></div></div>
+  <div class="row"><label for="frSt">Border</label><select id="frSt"><option value="satin">Satin border</option><option value="triple">Triple (bean) stitch</option><option value="run">Running stitch</option><option value="applique">Appliqué patch (placement, tack-down, satin cover)</option><option value="fill">Filled shape</option></select></div>
+  <div class="row" id="frBwR"><label for="frBw">Border width (mm)</label><input type="number" id="frBw" min="1" max="8" step="0.5" value="2.5"></div>
+  <div class="row"><label><input type="checkbox" id="frIn" checked> Inner hand-stitch line (dotted look)</label></div>
+  <div class="row" id="frGapR"><label for="frGap">Inner line gap from the border (mm)</label><input type="number" id="frGap" min="1" max="20" step="0.5" value="3"></div>
+  <p class="help">The frame is built from ordinary pieces, so afterwards you can reshape it, recolour it, or add lettering inside.</p>
+  <div class="act"><button id="frCancel">Cancel</button><button class="pri" id="frGo">Add frame</button></div>
+</dialog>
 <dialog id="dMono"><h3>Monogram</h3>
   <div class="row"><label for="mTxt">Initials (up to 3)</label><input id="mTxt" maxlength="3" value="ABC" style="text-transform:none"></div>
   <div class="row"><label for="mFont">Font</label><select id="mFont"></select></div>
@@ -767,10 +777,14 @@ function resample(P,step,closed){
   for(let i=1;i<Q.length;i++){const a=Q[i-1],b=Q[i],L=dist(a,b),n=Math.max(1,Math.ceil(L/step));for(let j=1;j<=n;j++)out.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}
   return out;
 }
-function satinCol(P,w,sp){
-  const out=[];let side=1;
-  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=dist(a,b);if(L<1e-6)continue;const tx=(b[0]-a[0])/L,ty=(b[1]-a[1])/L,nx=-ty,ny=tx;
-    for(let t=0;t<=L;t+=sp){const c=[a[0]+tx*t,a[1]+ty*t];out.push([c[0]+nx*w/2*side,c[1]+ny*w/2*side]);side=-side}}
+function satinCol(P,w,sp){ /* satin along a line; at each corner the two sides meet at a mitre, so corners close without steps or gaps */
+  const V=[];P.forEach(p=>{if(!V.length||dist(V[V.length-1],p)>1e-6)V.push(p)});if(V.length<2)return [];
+  const closed=V.length>2&&dist(V[0],V[V.length-1])<1e-3,n=V.length,dir=(a,b)=>{const L=dist(a,b)||1;return [(b[0]-a[0])/L,(b[1]-a[1])/L]};
+  const N=V.map((p,i)=>{let ti=i>0?dir(V[i-1],p):closed?dir(V[n-2],V[0]):null,to=i<n-1?dir(p,V[i+1]):closed?dir(V[0],V[1]):null;if(!ti)ti=to;if(!to)to=ti;
+    const a=[-ti[1],ti[0]],b=[-to[1],to[0]];let m=[a[0]+b[0],a[1]+b[1]];const ml=Math.hypot(...m);if(ml<1e-6)m=b;else m=[m[0]/ml,m[1]/ml];const c=Math.max(0.5,m[0]*b[0]+m[1]*b[1]),k=w/2/c;return [m[0]*k,m[1]*k]});
+  const out=[];let side=1,carry=0;
+  for(let i=1;i<n;i++){const a=V[i-1],b=V[i],L=dist(a,b),na=N[i-1],nb=N[i];
+    for(let t=carry;t<=L;t+=sp){const f=t/L,c=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],nn=[na[0]+(nb[0]-na[0])*f,na[1]+(nb[1]-na[1])*f];out.push([c[0]+nn[0]*side,c[1]+nn[1]*side]);side=-side;carry=t+sp-L}}
   return out;
 }
 /* ---------- region analysis: raster grid, medial axis, turning satin ---------- */
@@ -1994,7 +2008,7 @@ function props(){
     <h2 style="margin-inline:0">Work area</h2><div class="row"><label>Width × height (mm)</label><div class="pair"><input type="number" id="waW" min="10" max="400" step="1" value="${S.wa?(S.wa[2]-S.wa[0]).toFixed(0):100}"><input type="number" id="waH" min="10" max="400" step="1" value="${S.wa?(S.wa[3]-S.wa[1]).toFixed(0):100}"><button data-q="wa" style="flex:none">${S.wa?'Resize':'Define'}</button>${S.wa?'<button data-q="wax" style="flex:none">Clear</button>':''}</div></div>
     <p class="help">A work area marks where the design goes on the garment (a pocket, chest or collar). Centre pieces in it, and mirror or circle copies round its centre.</p>
     <h2 style="margin-inline:0">Add</h2>
-    <div class="btns"><button data-q="embf" title="Add a finished embroidery file (PES, DST, JEF, VP3 and more) into this design — you can also drag a file onto the hoop">Embroidery file…</button><button data-q="mark" title="A stitched cross that marks the centre, with a stop — line it up with your fabric marks">Placement marker</button></div>
+    <div class="btns"><button data-q="frame" title="Decorative label frames — scalloped, notched, bracket and more — to put lettering in">Label frame…</button><button data-q="embf" title="Add a finished embroidery file (PES, DST, JEF, VP3 and more) into this design — you can also drag a file onto the hoop">Embroidery file…</button><button data-q="mark" title="A stitched cross that marks the centre, with a stop — line it up with your fabric marks">Placement marker</button></div>
     <div class="row"><label>Buttonhole length × width (mm)</label><div class="pair"><input type="number" id="bhL" min="6" max="60" step="0.5" value="18"><input type="number" id="bhW" min="2.5" max="8" step="0.5" value="4"><button data-q="bh" style="flex:none">Add</button></div></div>
     <div class="row"><label>Motif stamp</label><div class="pair"><select id="stK">${Object.keys(STAMPS).map(k=>`<option value="${k}">${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select><input type="number" id="stS" min="4" max="80" step="1" value="15" title="Size (mm)"><button data-q="stamp" style="flex:none">Add</button></div></div>
     <h2 style="margin-inline:0">Connectors &amp; trims</h2>${field('Trim moves longer than (mm)',`<input type="number" id="dTrim" min="1" max="20" step="0.5" value="${S.trimAt||6}">`)}${field('',`<label><input type="checkbox" id="dTies" ${S.ties===false?'':'checked'}> Tie-in and tie-off stitches</label>`)}
@@ -2259,6 +2273,7 @@ $('#props').addEventListener('change',e=>{if(e.target.type==='range')changed()})
 $('#props').addEventListener('click',e=>{
   const q=e.target.dataset.q;
   if(q==='embf')return $('#fProj').click();
+  if(q==='frame')return openFrames();
   if(q==='cyc'){const cols=[...new Set(S.objects.map(o=>o.color))];if(cols.length<2)return toast('Only one colour in the design');snap();const m=new Map(cols.map((c,i)=>[c,cols[(i+1)%cols.length]]));S.objects.forEach(o=>o.color=m.get(o.color));return changed()}
   if(q==='wheel')return wheelRecolour($('#cwH').value);
   if(q==='wa'){const w=+$('#waW').value,h=+$('#waH').value;if(!(w>=10&&h>=10))return;snap();const c=S.wa?[(S.wa[0]+S.wa[2])/2,(S.wa[1]+S.wa[3])/2]:[0,0];S.wa=[c[0]-w/2,c[1]-h/2,c[0]+w/2,c[1]+h/2];changed();return props()}
@@ -2736,6 +2751,40 @@ $('#tRows').addEventListener('click',e=>{const b=e.target.closest('.tm');if(!b)r
 $('#tAll').onclick=()=>{const br=$('#tBrand').value;if(br==='custom')return toast('Pick a brand chart first');saveThreadRows();snap();designColours().forEach(c=>{const m=nearestThread(br,c);if(m)useThread(c,m,br)});changed();threadsTable();toast('Every colour now uses '+br+' threads')};
 $('#tGo').onclick=()=>{snap();saveThreadRows();$('#dThr').close();changed();toast('Threads saved')};
 $('#bWs').onclick=openSheet;
+/* ---------- Label frames: a rectangle whose corners and sides take decorative profiles ---------- */
+const FRAMES=[['Scallop',{c:'scallop'}],['Scallop arch',{c:'scallop',tb:'arch'}],['Bracket',{c:'round',lr:'point'}],['Ticket',{c:'notch'}],
+  ['Cut corner',{c:'cut'}],['Ogee',{c:'scallop',lr:'point',tb:'arch',h:0.7}],['Dip',{c:'scallop',tb:'dip'}],['Swoop',{c:'round',tb:'swoop'}],
+  ['Cushion',{c:'round',tb:'arch',lr:'arch',h:0.6}],['Banner',{c:'cut',lr:'vee'}],['Wave',{c:'round',tb:'wave'}],['Arched bracket',{c:'scallop',tb:'arch',lr:'point',h:1.1}]];
+function framePts(F,W,H){const a=W/2,b=H/2,m=Math.min(W,H),r=Math.max(0.5,m*(F.r||0.16)),h=m*0.11*(F.h||1),N=24,out=[];
+  const prof={arch:t=>h*Math.sin(Math.PI*t),point:t=>h*1.2*Math.pow(1-Math.abs(2*t-1),2.2),swoop:t=>-h*0.7*Math.sin(Math.PI*t),
+    dip:t=>{const d=Math.abs(t-0.5);return d<0.07?-h*0.55*Math.sqrt(1-(d/0.07)**2):0},wave:t=>h*0.5*(1-Math.cos(4*Math.PI*t))/2*(t<0.5?1:1)-h*0.25*Math.sin(Math.PI*t)*0,
+    vee:t=>-h*1.1*Math.max(0,1-Math.abs(2*t-1)*2.2)};
+  const C=[[-a,-b],[a,-b],[a,b],[-a,b]],side=[F.tb,F.lr,F.tb,F.lr];
+  for(let i=0;i<4;i++){const c=C[i],nx=C[(i+1)%4],pv=C[(i+3)%4],u=[(c[0]-pv[0])/Math.hypot(c[0]-pv[0],c[1]-pv[1]),(c[1]-pv[1])/Math.hypot(c[0]-pv[0],c[1]-pv[1])],v=[(nx[0]-c[0])/Math.hypot(nx[0]-c[0],nx[1]-c[1]),(nx[1]-c[1])/Math.hypot(nx[0]-c[0],nx[1]-c[1])];
+    const A=[c[0]-u[0]*r,c[1]-u[1]*r],B=[c[0]+v[0]*r,c[1]+v[1]*r],cs=F.c||'round';
+    if(cs==='round'){const Q=[c[0]-u[0]*r+v[0]*r,c[1]-u[1]*r+v[1]*r];for(let k=0;k<=N/2;k++){const t=k/(N/2)*Math.PI/2;out.push([Q[0]+(-v[0]*Math.cos(t)+u[0]*Math.sin(t))*r,Q[1]+(-v[1]*Math.cos(t)+u[1]*Math.sin(t))*r])}}
+    else if(cs==='scallop'){for(let k=0;k<=N/2;k++){const t=k/(N/2)*Math.PI/2;out.push([c[0]+(-u[0]*Math.cos(t)+v[0]*Math.sin(t))*r,c[1]+(-u[1]*Math.cos(t)+v[1]*Math.sin(t))*r])}}
+    else if(cs==='notch'){out.push(A,[A[0]+v[0]*r,A[1]+v[1]*r],B)}
+    else out.push(A,B);
+    const P=B,Q2=[nx[0]-v[0]*r,nx[1]-v[1]*r],n=[v[1],-v[0]],f=prof[side[i]];if(f){for(let k=1;k<N*2;k++){const t=k/(N*2),o=f(t);out.push([P[0]+(Q2[0]-P[0])*t+n[0]*o,P[1]+(Q2[1]-P[1])*t+n[1]*o])}}}
+  out.push(out[0].slice());return out}
+function frameSVG(F){const P=framePts(F,100,70),d='M'+P.map(p=>(p[0]+60).toFixed(1)+' '+(p[1]+45).toFixed(1)).join('L')+'Z',Q=framePts(F,88,58),d2='M'+Q.map(p=>(p[0]+60).toFixed(1)+' '+(p[1]+45).toFixed(1)).join('L')+'Z';
+  return `<svg viewBox="0 0 120 90" width="100%"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="${d2}" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/></svg>`}
+let frPick=0;
+function openFrames(){const H=HOOPS[S.hoop];$('#frGal').innerHTML=FRAMES.map(([n,F],i)=>`<button data-fr="${i}" title="${n}" style="padding:6px;border-radius:10px;border:2px solid ${i===frPick?'var(--acc)':'var(--line)'};background:var(--bg);color:var(--ink,#22395a)">${frameSVG(F)}<small style="display:block">${n}</small></button>`).join('');
+  if(S.hoop!==openFrames.h){openFrames.h=S.hoop;$('#frW').value=Math.round((H[1]-2*HOOP_MARGIN)*0.85);$('#frH').value=Math.round(Math.min(H[2]-2*HOOP_MARGIN,H[1])*0.6)}frUI();$('#dFrame').showModal()}
+function frUI(){const st=$('#frSt').value;$('#frBwR').hidden=!(st==='satin'||st==='applique');$('#frGapR').hidden=!$('#frIn').checked}
+$('#frGal').onclick=e=>{const b=e.target.closest('[data-fr]');if(!b)return;frPick=+b.dataset.fr;$('#frGal').querySelectorAll('[data-fr]').forEach(x=>x.style.borderColor=+x.dataset.fr===frPick?'var(--acc)':'var(--line)')};
+$('#frSt').onchange=frUI;$('#frIn').onchange=frUI;$('#frCancel').onclick=()=>$('#dFrame').close();
+$('#frGo').onclick=()=>{const W=+$('#frW').value,H=+$('#frH').value;if(!(W>=20&&H>=15))return toast('Make the frame at least 20 × 15 mm');const [name,F]=FRAMES[frPick],st=$('#frSt').value,bw=Math.max(1,+$('#frBw').value||2.5),g=newGrp(),made=[];snap();
+  const outer=framePts(F,W,H);
+  if(st==='fill')made.push(newObj('poly',{name:name+' frame',pts:outer.slice(0,-1),stitch:'tatami',angle:45,color:curColor}));
+  else if(st==='applique')made.push(newObj('poly',{name:name+' frame',pts:outer.slice(0,-1),stitch:'applique',cover:bw,color:curColor}));
+  else made.push(newObj('line',{name:name+' frame',pts:outer,stitch:st,width:bw,len:2.5,underlay:st==='satin',color:curColor}));
+  if($('#frIn').checked){const gap=Math.max(1,+$('#frGap').value||3)+(st==='satin'||st==='applique'?bw/2:0),iw=W-2*gap,ih=H-2*gap;
+    if(iw>8&&ih>6){const m0=Math.min(W,H),m1=Math.min(iw,ih),F2=Object.assign({},F,{r:(F.r||0.16)*m0/m1*Math.max(0.2,1-gap/((F.r||0.16)*m0)),h:(F.h||1)*m0/m1});
+      made.push(newObj('line',{name:name+' inner line',pts:framePts(F2,iw,ih),stitch:'hand',dash:1.5,gap:1.5,len:1.5,color:curColor}))}}
+  made.forEach(o=>{o.grp=g;S.objects.push(o)});setSel(made.map(o=>o.id));$('#dFrame').close();changed();toast(`${name} frame added — select it to change its stitch or size; add lettering inside with the T tool`)};
 /* drag a stitch, SVG or DXF file onto the hoop to add it to the design (a .json project still opens on its own) */
 cv.addEventListener('dragover',e=>{if([...(e.dataTransfer?.items||[])].some(i=>i.kind==='file')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
 cv.addEventListener('drop',e=>{const f=e.dataTransfer?.files?.[0];if(!f)return;e.preventDefault();const ext=(f.name.split('.').pop()||'').toLowerCase();
