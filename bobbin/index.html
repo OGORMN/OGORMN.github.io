@@ -1986,7 +1986,7 @@ function props(){
     <h2 style="margin-inline:0">Work area</h2><div class="row"><label>Width × height (mm)</label><div class="pair"><input type="number" id="waW" min="10" max="400" step="1" value="${S.wa?(S.wa[2]-S.wa[0]).toFixed(0):100}"><input type="number" id="waH" min="10" max="400" step="1" value="${S.wa?(S.wa[3]-S.wa[1]).toFixed(0):100}"><button data-q="wa" style="flex:none">${S.wa?'Resize':'Define'}</button>${S.wa?'<button data-q="wax" style="flex:none">Clear</button>':''}</div></div>
     <p class="help">A work area marks where the design goes on the garment (a pocket, chest or collar). Centre pieces in it, and mirror or circle copies round its centre.</p>
     <h2 style="margin-inline:0">Add</h2>
-    <div class="btns"><button data-q="mark" title="A stitched cross that marks the centre, with a stop — line it up with your fabric marks">Placement marker</button></div>
+    <div class="btns"><button data-q="embf" title="Add a finished embroidery file (PES, DST, JEF, VP3 and more) into this design — you can also drag a file onto the hoop">Embroidery file…</button><button data-q="mark" title="A stitched cross that marks the centre, with a stop — line it up with your fabric marks">Placement marker</button></div>
     <div class="row"><label>Buttonhole length × width (mm)</label><div class="pair"><input type="number" id="bhL" min="6" max="60" step="0.5" value="18"><input type="number" id="bhW" min="2.5" max="8" step="0.5" value="4"><button data-q="bh" style="flex:none">Add</button></div></div>
     <div class="row"><label>Motif stamp</label><div class="pair"><select id="stK">${Object.keys(STAMPS).map(k=>`<option value="${k}">${k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select><input type="number" id="stS" min="4" max="80" step="1" value="15" title="Size (mm)"><button data-q="stamp" style="flex:none">Add</button></div></div>
     <h2 style="margin-inline:0">Connectors &amp; trims</h2>${field('Trim moves longer than (mm)',`<input type="number" id="dTrim" min="1" max="20" step="0.5" value="${S.trimAt||6}">`)}${field('',`<label><input type="checkbox" id="dTies" ${S.ties===false?'':'checked'}> Tie-in and tie-off stitches</label>`)}
@@ -2244,6 +2244,7 @@ $('#props').addEventListener('input',e=>{
 $('#props').addEventListener('change',e=>{if(e.target.type==='range')changed()});
 $('#props').addEventListener('click',e=>{
   const q=e.target.dataset.q;
+  if(q==='embf')return $('#fProj').click();
   if(q==='cyc'){const cols=[...new Set(S.objects.map(o=>o.color))];if(cols.length<2)return toast('Only one colour in the design');snap();const m=new Map(cols.map((c,i)=>[c,cols[(i+1)%cols.length]]));S.objects.forEach(o=>o.color=m.get(o.color));return changed()}
   if(q==='wheel')return wheelRecolour($('#cwH').value);
   if(q==='wa'){const w=+$('#waW').value,h=+$('#waH').value;if(!(w>=10&&h>=10))return;snap();const c=S.wa?[(S.wa[0]+S.wa[2])/2,(S.wa[1]+S.wa[3])/2]:[0,0];S.wa=[c[0]-w/2,c[1]-h/2,c[0]+w/2,c[1]+h/2];changed();return props()}
@@ -2672,6 +2673,10 @@ $('#tRows').addEventListener('click',e=>{const b=e.target.closest('.tm');if(!b)r
 $('#tAll').onclick=()=>{const br=$('#tBrand').value;if(br==='custom')return toast('Pick a brand chart first');saveThreadRows();snap();designColours().forEach(c=>{const m=nearestThread(br,c);if(m)useThread(c,m,br)});changed();threadsTable();toast('Every colour now uses '+br+' threads')};
 $('#tGo').onclick=()=>{snap();saveThreadRows();$('#dThr').close();changed();toast('Threads saved')};
 $('#bWs').onclick=openSheet;
+/* drag a stitch, SVG or DXF file onto the hoop to add it to the design (a .json project still opens on its own) */
+cv.addEventListener('dragover',e=>{if([...(e.dataTransfer?.items||[])].some(i=>i.kind==='file')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+cv.addEventListener('drop',e=>{const f=e.dataTransfer?.files?.[0];if(!f)return;e.preventDefault();const ext=(f.name.split('.').pop()||'').toLowerCase();
+  if(!EMB_EXT.includes(ext)&&ext!=='svg'&&ext!=='dxf'&&ext!=='json')return toast('Drop a PES, DST, JEF, VP3, SVG or DXF file');const dt=new DataTransfer();dt.items.add(f);$('#fProj').files=dt.files;$('#fProj').dispatchEvent(new Event('change'))});
 /* ---------- Send to machine: the file in the machine's format, handed to the phone's share menu (Brother Artspira, mySewnet, Janome apps) or saved for USB ---------- */
 const MACHINES={pe900:{n:'Brother PE900 (wireless, 5×7 in)',fmt:'pes',hoop:[130,180],app:'Artspira',how:['Tap Share… and choose <b>Artspira</b> in the list. If Artspira isn\'t listed, tap Save file, then in Artspira go to <b>My Creations → Import</b> and pick the file.','In Artspira, open the design in My Creations and tap <b>Send</b>.','On the PE900, touch the <b>wireless (Artspira) pocket</b> to load it. Designs sent wirelessly are cleared when the machine turns off — save it to the machine\'s memory if you need it again.']},
   brotherwlan:{n:'Other Brother with wireless',fmt:'pes',hoop:null,app:'Artspira',how:['Tap Share… and choose <b>Artspira</b>, or Save file and import it in Artspira (My Creations → Import).','Send it from Artspira, then load it from the machine\'s wireless pocket.']},
@@ -2764,7 +2769,7 @@ $('#fProj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
       const g=newGrp();made.forEach(o=>o.grp=g);S.objects.push(...made);setSel(made.map(o=>o.id));changed();fit();toast(`Imported ${made.length} shape${made.length>1?'s':''} from ${f.name} — they're editable: pick stitch types, reshape nodes, recolour`)}
     catch(err){toast('Could not read that '+ext.toUpperCase()+' file')}return}
   if(EMB_EXT.includes(ext)){try{const made=importEmb(await f.arrayBuffer(),f.name.replace(/\.[^.]+$/,''),ext);snap();S.objects.push(...made);setSel(made.map(o=>o.id));changed();fit();
-      toast(`Opened ${f.name} — ${made.length} colour${made.length>1?'s':''}, ${made.reduce((a,o)=>a+o.runs.reduce((s,r)=>s+r.length,0),0).toLocaleString()} stitches. Recolour, resize (keep within about ±10% for stitch files) or add to it, then export.`)}
+      toast(`Added ${f.name} to your design — ${made.length} colour${made.length>1?'s':''}, ${made.reduce((a,o)=>a+o.runs.reduce((s,r)=>s+r.length,0),0).toLocaleString()} stitches. Drag it into place; recolour or resize it (keep within about ±10% for stitch files).`)}
     catch(err){toast('Could not read that '+ext.toUpperCase()+' file')}return}
   try{const t=await f.text();JSON.parse(t);snap();restore(t);$('#hoopSel').value=S.hoop;$('#densSel').value=String(dens());fit();toast('Opened '+f.name)}catch(err){toast('That file is not a Bobbin Studio project')}};
 $('#fImg').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const url=URL.createObjectURL(f),img=new Image();img.onload=()=>{pendingImg=img;$('#prev').src=url;$('#iW').value=Math.round(HOOPS[S.hoop][1]*0.8);$('#dImg').showModal()};img.onerror=()=>toast('Could not read that picture');img.src=url};

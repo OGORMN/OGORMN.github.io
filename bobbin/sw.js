@@ -1,6 +1,6 @@
 // Bobbin Studio offline support: the app opens without a connection after the first visit.
 // The page is fetched fresh when online (so updates arrive), and from the cache when offline.
-const CACHE = 'bobbin-v2';
+const CACHE = 'bobbin-v3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
