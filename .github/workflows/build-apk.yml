@@ -16,7 +16,15 @@ jobs:
         with: { gradle-version: '8.9' }
       - name: Make a signing key for this build
         run: keytool -genkeypair -keystore app/stayhub.keystore -storepass stayhub-house -keypass stayhub-house -alias stayhub -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Stay Hub"
-      - run: gradle assembleRelease --no-daemon
+      - name: Build
+        run: gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+      - name: Push the build log to this branch if it failed
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tail -c 60000 build.log > build-failure.log || echo "no log" > build-failure.log
+          git add -f build-failure.log && git commit -m "Build log" && git push
       - name: Commit the APK to downloads/ on main
         run: |
           git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site

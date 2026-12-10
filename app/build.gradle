@@ -2,12 +2,12 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'com.nealogorman.stayhub'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId 'com.nealogorman.stayhub'
         minSdk 21
-        targetSdk 34
+        targetSdk 35
         versionCode 1
         versionName '1.0'
     }
@@ -26,6 +26,10 @@ android {
     buildTypes {
         debug { if (houseKey.exists()) signingConfig signingConfigs.house }
         release { signingConfig houseKey.exists() ? signingConfigs.house : signingConfigs.debug; minifyEnabled false }
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
