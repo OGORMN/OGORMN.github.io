@@ -1838,13 +1838,20 @@ function render(){
   const h=HOOPS[S.hoop],s=view.s;ctx.setTransform(dpr*s,0,0,dpr*s,dpr*view.ox,dpr*view.oy);
   // hoop: wooden-ish ring + fabric
   const hw=h[1]/2,hh=h[2]/2,rr=Math.min(hw,hh)*0.35;
+  if(hoopLook==='hatch'){ /* Hatch look: grey workspace, the sewing area as a darker rectangle with a red edge and the hoop's top marker */
+    const [x0,y0]=toW(0,0),[x1,y1]=toW(CW,CH);ctx.fillStyle='#dedfe0';ctx.fillRect(x0,y0,x1-x0,y1-y0);drawGrid(s,false);
+    ctx.fillStyle=S.fabric||'#c3c5c7';ctx.fillRect(-hw,-hh,h[1],h[2]);drawGrid(s,true);
+    ctx.strokeStyle='#e53935';ctx.lineWidth=1.5/s;ctx.strokeRect(-hw,-hh,h[1],h[2]);
+    const tw=Math.min(6,h[1]*0.04),th=Math.min(14,h[2]*0.07);ctx.fillStyle='#c3c5c7';ctx.strokeStyle='#555';ctx.lineWidth=1/s;ctx.beginPath();ctx.moveTo(0,-hh-2-th);ctx.lineTo(tw/2,-hh-2);ctx.lineTo(-tw/2,-hh-2);ctx.closePath();ctx.fill();ctx.stroke();
+    if(!showGrid){ctx.strokeStyle='#0000001a';ctx.setLineDash([2/s,2/s]);ctx.beginPath();ctx.moveTo(-hw,0);ctx.lineTo(hw,0);ctx.moveTo(0,-hh);ctx.lineTo(0,hh);ctx.stroke();ctx.setLineDash([])}
+  }else{
   if(showGrid){const [x0,y0]=toW(0,0),[x1,y1]=toW(CW,CH);ctx.fillStyle='#fbfcfd';ctx.fillRect(x0,y0,x1-x0,y1-y0);drawGrid(s,false)}
   const ring=showGrid?3.5:6;ctx.fillStyle='#0000002a';rrect(-hw-ring+1.5,-hh-ring+2.5,h[1]+2*ring,h[2]+2*ring,rr+ring);ctx.fill();
   ctx.fillStyle='#c9cfd8';rrect(-hw-ring,-hh-ring,h[1]+2*ring,h[2]+2*ring,rr+ring);ctx.fill();
   ctx.fillStyle=S.fabric||'#f4f1ea';rrect(-hw,-hh,h[1],h[2],rr);ctx.fill();
   ctx.save();rrect(-hw,-hh,h[1],h[2],rr);ctx.clip();
   ctx.strokeStyle=showGrid?'#00000007':'#00000010';ctx.lineWidth=1/s;for(let x=-hw;x<hw;x+=1.2){ctx.beginPath();ctx.moveTo(x,-hh);ctx.lineTo(x,hh);ctx.stroke()}
-  ctx.strokeStyle='#0000000d';ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(-hw,0);ctx.lineTo(hw,0);ctx.moveTo(0,-hh);ctx.lineTo(0,hh);ctx.stroke();ctx.setLineDash([]);drawGrid(s,true);ctx.restore();
+  ctx.strokeStyle='#0000000d';ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(-hw,0);ctx.lineTo(hw,0);ctx.moveTo(0,-hh);ctx.lineTo(0,hh);ctx.stroke();ctx.setLineDash([]);drawGrid(s,true);ctx.restore();}
   if(S.art&&S.art.show!==false){const im=artImg();if(im&&im.complete){ctx.save();ctx.globalAlpha=S.art.op??0.45;ctx.drawImage(im,S.art.x,S.art.y,S.art.w,S.art.h);ctx.restore()}}
   // design
   let shown=0,limit=playN==null?Infinity:playN;
@@ -1999,6 +2006,7 @@ function props(){
     <div class="btns">${S.art.orig?'<button id="artReset">Undo adjustments</button>':''}<button id="artSave">Save artwork</button><button id="artDel">Remove artwork</button></div>`:''}
     <h2 style="margin-inline:0">Grid &amp; rulers</h2>${field('Measure in',`<select id="dUnits"><option value="mm"${S.units!=='in'?' selected':''}>Millimetres</option><option value="in"${S.units==='in'?' selected':''}>Inches</option></select>`)}
     ${field('Grid squares',`<select id="dGrid">${(S.units==='in'?[[3.175,'⅛ inch'],[6.35,'¼ inch'],[12.7,'½ inch'],[25.4,'1 inch']]:[[1,'1 mm'],[2,'2 mm'],[5,'5 mm'],[10,'10 mm'],[20,'20 mm']]).map(([v,n])=>`<option value="${v}"${Math.abs(gridStep()-v)<0.01?' selected':''}>${n}</option>`).join('')}</select>`)}
+    ${field('Hoop look',`<select id="dLook"><option value="hatch"${hoopLook==='hatch'?' selected':''}>Like Hatch — grey sewing area</option><option value="real"${hoopLook!=='hatch'?' selected':''}>Realistic hoop and fabric</option></select>`)}
     <div class="row"><label><input type="checkbox" id="dShowG" ${showGrid?'checked':''}> Show grid</label></div><div class="row"><label><input type="checkbox" id="dRul" ${showRulers?'checked':''}> Show rulers</label></div><div class="row"><label><input type="checkbox" id="dSnap" ${S.snap?'checked':''}> Snap new points to the grid</label></div>
     ${field('Fabric colour',`<input type="color" id="dFab" value="${S.fabric||'#f4f1ea'}">`)}
     ${field('Fabric type (Auto Fabric)',`<select id="dFabT"><option value="">None — use settings as set</option>${Object.entries(FABRICS).map(([k,f])=>`<option value="${k}"${S.fabricType===k?' selected':''}>${f.n}</option>`).join('')}</select>`)}${S.fabricType&&FABRICS[S.fabricType]?`<p class="help" style="margin:-4px 0 10px">${esc(FABRICS[S.fabricType].b)}. Spacing, pull compensation and underlay are adjusted for this fabric.</p>`:''}
@@ -2248,6 +2256,7 @@ $('#props').addEventListener('input',e=>{
   const t=e.target,o=byId(sel);
   if(t.id==='dTrim'){const v=parseFloat(t.value);if(isFinite(v)&&v>=1){S.trimAt=v;seqMemo.k=null;changed()}return}
   if(t.id==='dGrid'){const v=parseFloat(t.value);if(v>=1){S.gridMM=v;dirty=true}return}
+  if(t.id==='dLook'){hoopLook=t.value==='real'?'real':'hatch';try{localStorage.setItem('bobbin.hooplook',hoopLook)}catch(_){}dirty=true;return}
   if(t.id==='dUnits'){S.units=t.value==='in'?'in':undefined;S.gridMM=S.units==='in'?25.4:10;dirty=true;props();return}
   if(t.id==='dShowG'){showGrid=!!t.checked;$('#vG').classList.toggle('on',showGrid);try{localStorage.setItem('bobbin.grid',showGrid?'on':'off')}catch(_){}dirty=true;return}
   if(t.id==='dRul'){showRulers=!!t.checked;try{localStorage.setItem('bobbin.rulers',showRulers?'on':'off')}catch(_){}document.body.classList.toggle('rulers',showRulers);dirty=true;return}
@@ -2449,12 +2458,16 @@ function importEmb(buf,name,ext){const bl=readEmb(buf,ext);if(!bl.length)throw n
 /* a stitch file's blocks as a machine sequence, for converting without opening */
 function blocksSeq(bl){const seq=[],colors=[];bl.forEach((B,k)=>{if(k)seq.push({c:'t'},{c:'c'});colors.push(B.color||'#000000');B.runs.forEach((r,j)=>{if(j)seq.push({c:'t'});seq.push({c:'j',x:r[0][0],y:r[0][1]});r.forEach(p=>seq.push({c:'s',x:p[0],y:p[1]})) /* the first needle point is a stitch too */})});return {seq,colors}}
 /* ---------- grid & snap, rounded corners, custom hoops, vector import (SVG, DXF) ---------- */
-let showGrid=(()=>{try{return localStorage.getItem('bobbin.grid')!=='off'}catch(_){return true}})(),showRulers=(()=>{try{return localStorage.getItem('bobbin.rulers')!=='off'}catch(_){return true}})(),curW=null,measure=null;
+let hoopLook=(()=>{try{return localStorage.getItem('bobbin.hooplook')||'hatch'}catch(_){return 'hatch'}})(),showGrid=(()=>{try{return localStorage.getItem('bobbin.grid')!=='off'}catch(_){return true}})(),showRulers=(()=>{try{return localStorage.getItem('bobbin.rulers')!=='off'}catch(_){return true}})(),curW=null,measure=null;
 const snapPt=p=>{if(!showGrid||!S.snap)return p;const g=gridStep()/2;return [Math.round(p[0]/g)*g,Math.round(p[1]/g)*g]};
 /* grid (Hatch style): squares across the whole workspace, measured from the hoop centre, with every fifth line darker; inches or millimetres */
 const gridStep=()=>S.gridMM||(S.units==='in'?25.4:10);
 function drawGrid(s,inside){if(!showGrid)return;const G=gridStep(),[x0,y0]=toW(0,0),[x1,y1]=toW(CW,CH);let st=G;while(st*s<6)st*=2;
   ctx.save();ctx.lineWidth=1/s;const lines=(k0,k1,f)=>{for(let k=Math.floor(k0/st);k<=Math.ceil(k1/st);k++)f(k*st,k)};
+  if(hoopLook==='hatch'){ /* Hatch: solid lines on every square, dashed lines halfway between */
+    const half=st===G?G/2:0;if(half*s>=5){ctx.strokeStyle=inside?'#00000022':'#0000001f';ctx.setLineDash([2/s,2/s]);ctx.beginPath();
+      for(let x=Math.floor(x0/G)*G+half;x<=x1;x+=G){ctx.moveTo(x,y0);ctx.lineTo(x,y1)}for(let y=Math.floor(y0/G)*G+half;y<=y1;y+=G){ctx.moveTo(x0,y);ctx.lineTo(x1,y)}ctx.stroke();ctx.setLineDash([])}
+    ctx.strokeStyle=inside?'#00000030':'#0000002c';ctx.beginPath();lines(x0,x1,x=>{ctx.moveTo(x,y0);ctx.lineTo(x,y1)});lines(y0,y1,y=>{ctx.moveTo(x0,y);ctx.lineTo(x1,y)});ctx.stroke();ctx.restore();return}
   const major=S.units==='in'?1:5;
   for(const pass of [0,1]){ctx.strokeStyle=pass?'#3c6db078':'#3c6db042';ctx.beginPath();
     lines(x0,x1,(x,k)=>{if(!!(Math.round(k*st/G)%major===0)!==!!pass)return;ctx.moveTo(x,y0);ctx.lineTo(x,y1)});
@@ -2462,14 +2475,14 @@ function drawGrid(s,inside){if(!showGrid)return;const G=gridStep(),[x0,y0]=toW(0
   ctx.restore()}
 /* rulers along the top and left, zero at the hoop centre, with the pointer's position marked */
 function drawRulers(){if(!showRulers)return;const T=20,L=30,inch=S.units==='in',u=inch?25.4:1,s=view.s;ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.fillStyle='#f3f5f8ee';ctx.fillRect(0,0,CW,T);ctx.fillRect(0,0,L,CH);ctx.strokeStyle='#c3cbd6';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,T+0.5);ctx.lineTo(CW,T+0.5);ctx.moveTo(L+0.5,0);ctx.lineTo(L+0.5,CH);ctx.stroke();
+  ctx.fillStyle='#fbfbfb';ctx.fillRect(0,0,CW,T);ctx.fillRect(0,0,L,CH);ctx.strokeStyle='#c3cbd6';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,T+0.5);ctx.lineTo(CW,T+0.5);ctx.moveTo(L+0.5,0);ctx.lineTo(L+0.5,CH);ctx.stroke();
   const steps=inch?[1/16,1/8,1/4,1/2,1,2,5]:[1,2,5,10,20,50,100];let lab=steps.find(v=>v*u*s>=(inch?60:46))||steps[steps.length-1];const minor=steps.filter(v=>v<lab&&v*u*s>=6).pop()||lab;
   ctx.fillStyle='#5b6776';ctx.font='10px Figtree,system-ui,sans-serif';ctx.strokeStyle='#8a96a6';
   const fmt=v=>{const r=Math.round(v*1000)/1000;return inch?(Number.isInteger(r)?r+'″':r.toFixed(r*4%1?2:1).replace(/0$/,'')):String(Math.round(r))};
   const axis=(horiz)=>{const len=horiz?CW:CH,start=horiz?L:T,o=horiz?view.ox:view.oy,a=(start-o)/s/u,b=(len-o)/s/u;ctx.beginPath();
     for(let k=Math.floor(a/minor);k<=Math.ceil(b/minor);k++){const v=k*minor,p=o+v*u*s;if(p<start)continue;const big=Math.abs(v/lab-Math.round(v/lab))<1e-6,hh=big?9:(Math.abs(v/(lab/2)-Math.round(v/(lab/2)))<1e-6?6:3.5);
       if(horiz){ctx.moveTo(p+0.5,T);ctx.lineTo(p+0.5,T-hh)}else{ctx.moveTo(L,p+0.5);ctx.lineTo(L-hh,p+0.5)}
-      if(big){const t=fmt(v);if(horiz)ctx.fillText(t,p+3,10);else{ctx.save();ctx.translate(11,p-3);ctx.rotate(-Math.PI/2);ctx.fillText(t,0,0);ctx.restore()}}}ctx.stroke()};
+      if(big){const t=fmt(horiz?v:-v||0);if(horiz)ctx.fillText(t,p+3,10);else{ctx.save();ctx.translate(11,p-3);ctx.rotate(-Math.PI/2);ctx.fillText(t,0,0);ctx.restore()}}}ctx.stroke()};
   axis(true);axis(false);
   const h=HOOPS[S.hoop];ctx.fillStyle='#3c6db033';const hx=[view.ox-h[1]/2*s,view.ox+h[1]/2*s],hy=[view.oy-h[2]/2*s,view.oy+h[2]/2*s];ctx.fillRect(Math.max(L,hx[0]),T-3,Math.max(0,hx[1]-Math.max(L,hx[0])),3);ctx.fillRect(L-3,Math.max(T,hy[0]),3,Math.max(0,hy[1]-Math.max(T,hy[0])));
   if(curW){const px=view.ox+curW[0]*s,py=view.oy+curW[1]*s;ctx.strokeStyle='#e2483d';ctx.lineWidth=1.5;ctx.beginPath();if(px>L){ctx.moveTo(px,0);ctx.lineTo(px,T)}if(py>T){ctx.moveTo(0,py);ctx.lineTo(L,py)}ctx.stroke()}
