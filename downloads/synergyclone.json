@@ -1,8 +1,8 @@
 {
-  "version": "0.16.0",
-  "url": "https://nealogorman.com/downloads/SynergyClone-0.16.0-win-x64.zip",
-  "sha256": "9528020f65ac4a6fdd4b5e9bc7fb640ac83c18d7dd1831cb272ab5b59100dadf",
-  "size": 66185941,
-  "notes": "Screenshot shortcuts reach the other PC, and a stand-in for Ctrl+Alt+Del",
-  "signature": "MEYCIQCOvnJQgHX7wjxyfMTK2LKnI7xE3NUiog2kpCKqcez75wIhAJXfG+IvpiHWc0lAdIRe0xzcWcTPPhEr0uAjREZoPAV3"
+  "version": "0.17.0",
+  "url": "https://nealogorman.com/downloads/SynergyClone-0.17.0-win-x64.zip",
+  "sha256": "a8032de5aa36be041555b5f3cd6cb3b01aa76048ac2bc4332e358e309c2ca6a8",
+  "size": 66198340,
+  "notes": "Send photos and files between your phone and both PCs",
+  "signature": "MEYCIQDoIgHFFH6inYEG+39jvElyPB+J1RB1ZchhytpQq7ydowIhAJ5euAeIiXsnjQ2tGPne/5xkJ/1Z/hiP/pNBiid21Whp"
 }
